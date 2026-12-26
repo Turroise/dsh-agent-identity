@@ -2,9 +2,11 @@
 
 # dsh-agent-factory (DSH Agent Identity & Cost Gate)
 
-Provides DeepSeek Harness (DSH 0.3.0-rc.4 / 0.3.0-rc.5) with per-session identity (Main/Sub, Lead/Member), dynamic Lead identity and delegation charter injection, sender-identity envelopes for cross-session dispatch messages, the `dsh_bridge` tool/CLI, and a cost gate driven by a single `policy.json` source of truth.
+Provides DeepSeek Harness (DSH 0.3.0-rc.4 / 0.3.0-rc.5 / 0.4.0-rc.1) with per-session identity (Main/Sub, Lead/Member), dynamic Lead identity and delegation charter injection, sender-identity envelopes for cross-session dispatch messages, the `dsh_bridge` tool/CLI, and a cost gate driven by a single `policy.json` source of truth.
 
-> **Current release: v0.0.10** (2026-12-27); this release switches `dsh-bridge status` from the full `session/list` to per-session `projections` + `state` reads and adds a default 30-second RPC timeout, fixing multi-session status timeouts; see [docs/releases/v0.0.10.md](docs/releases/v0.0.10.md). Release notes live only in [GitHub Releases](https://github.com/Turroise/dsh-agent-factory/releases); this repository does not embed a changelog (archive under `docs/releases/`). Since 0.0.7 the package and repository are named **dsh-agent-factory** (the old `dsh-agent-identity` keeps historical versions; see §7); 0.0.8 fixes the browser client module registration id under DSH 0.3.0-rc.5 (now the package name `dsh-agent-factory`) and the finish-review loop inside PTC `run_code` (prefers `turnResident.registerFinishGuard` normal results with `dsh-longer-turn` v0.1.3+; older hosts keep the pre-execute fallback), with compatibility identifiers unchanged — see [docs/releases/v0.0.8.md](docs/releases/v0.0.8.md).
+> **Current release: v0.0.11** (2026-12-27); this release adapts the plugin to DSH 0.4.0-rc.1 (while staying compatible with 0.3.0-rc.4 / 0.3.0-rc.5): the `engines.dsh` and `@deepseek-ai/dsh-tools` peer ranges widen to `>=0.3.0-rc.4 <0.5.0`; on the Host it fixes the directory fallback for 0.4 Workspace entities without `path`, the `/agent-identity/policy` duplicate exact route (0.4 throws `duplicate exact route`) that made POST return 405, the `assembleContext.modelSelection` fallback, and an explicit degradation when the finish guard is missing; on the client it fixes the session-header identity badge where a real mouse click was closed again by focus+click; see [docs/releases/v0.0.11.md](docs/releases/v0.0.11.md). Release notes live only in [GitHub Releases](https://github.com/Turroise/dsh-agent-factory/releases); this repository does not embed a changelog (archive under `docs/releases/`). Since 0.0.7 the package and repository are named **dsh-agent-factory** (the old `dsh-agent-identity` keeps historical versions; see §7); 0.0.8 fixes the browser client module registration id under DSH 0.3.0-rc.5 (now the package name `dsh-agent-factory`) and the finish-review loop inside PTC `run_code` (prefers `turnResident.registerFinishGuard` normal results with `dsh-longer-turn` v0.1.3+; older hosts keep the pre-execute fallback), with compatibility identifiers unchanged — see [docs/releases/v0.0.8.md](docs/releases/v0.0.8.md).
+
+> **v0.0.10 release**: switches `dsh-bridge status` from the full `session/list` to per-session `projections` + `state` reads and adds a default 30-second RPC timeout, fixing multi-session status timeouts; see [docs/releases/v0.0.10.md](docs/releases/v0.0.10.md).
 
 > **v0.0.9 fix**: historical sessions showed "Identity unavailable" in the session header badge and `GET /agent-identity/session?sessionId=...` returned 404. Root cause: old sessions are not in the live sessions/agents lists, and `ensureObserved` only inspected live sessions/registry, returning null. It is now async: the live fast path stays first; on a miss it reads persisted session records through `ctx.sessionQuery.listSessions()` and calls `observe()` (preserving origin/delegationDepth/parentSession/title, so old subagent/child origins are not misclassified as Main); if still unresolved it falls back to a minimal synthetic header resolved as auto Main (only the first occurrence logs a warning); all async call sites now `await` it. Upgrading requires **restarting `dsh web`** to load the new Host code (client unchanged); no data/policy/config migration — see [docs/releases/v0.0.9.md](docs/releases/v0.0.9.md).
 
@@ -12,7 +14,7 @@ Provides DeepSeek Harness (DSH 0.3.0-rc.4 / 0.3.0-rc.5) with per-session identit
 
 | Item | Value |
 | --- | --- |
-| DSH baseline | **0.3.0-rc.4 / 0.3.0-rc.5**; replaces/patches no official package (pure bundle: `dsh.bundle.patch` + `dsh.client` UI) |
+| DSH baseline | **0.3.0-rc.4 / 0.3.0-rc.5 / 0.4.0-rc.1**; replaces/patches no official package (pure bundle: `dsh.bundle.patch` + `dsh.client` UI) |
 | Intrusion level | Writes the cost-gate block + generic identity/delegation/reporting rules block in `$DSH_HOME/AGENTS.md`, `$DSH_HOME/agent-identity/` (policy/prompts/links/skill record/bin/logs/backup), `$DSH_HOME/skills/cost-gate/SKILL.md` and `$DSH_HOME/cost-gate/{bin,lib,policy.json symlink}`; adds the plugin bundle to the profile (`--install-plugin`); does not modify the global DSH install; reversible |
 | Isolated trial | `bash scripts/install.sh --dsh-home /tmp/agent-identity-trial --allow-real-profile` (isolated `DSH_HOME`, never touches the real profile; dry-run by default) |
 | Reversibility | Backup in `$DSH_HOME/agent-identity/backup/`; list backups with `bash scripts/rollback.sh --list --dsh-home "$HOME/.dsh"`, then roll back with `bash scripts/rollback.sh --backup "$HOME/.dsh/agent-identity/backup/install-<stamp>" --dsh-home "$HOME/.dsh" --allow-real-profile` (use the actual directory name from `--list`; it may be `install-*`/`uninstall-*` etc.); uninstall `bash scripts/uninstall.sh --allow-real-profile --remove-plugin`; `dsh web` restart is done by the user |
@@ -47,7 +49,7 @@ Provides DeepSeek Harness (DSH 0.3.0-rc.4 / 0.3.0-rc.5) with per-session identit
 
 ## Quick Start
 
-Requirements: DSH **0.3.0-rc.4 / 0.3.0-rc.5**, Node.js ≥ 22, bash, `dsh` CLI; no official package is replaced.
+Requirements: DSH **0.3.0-rc.4 / 0.3.0-rc.5 / 0.4.0-rc.1**, Node.js ≥ 22, bash, `dsh` CLI; no official package is replaced.
 
 ### 1. Try it in isolation first
 
@@ -239,7 +241,7 @@ Verify: after uninstall both `dsh-agent-identity:cost-gate` and `dsh-agent-ident
 
 | Item | Support / verification status |
 | --- | --- |
-| DSH | **0.3.0-rc.4** (Node.js ≥ 22, `engines.dsh >=0.3.0-rc.4 <0.4.0`); other versions unverified |
+| DSH | **0.3.0-rc.4 / 0.3.0-rc.5 / 0.4.0-rc.1** (Node.js ≥ 22, `engines.dsh >=0.3.0-rc.4 <0.5.0`); other versions unverified |
 | Official packages | None replaced/patched (pure bundle + client UI; injects `dsh-client-locale`, `dsh-client-ui-settings`, `dsh-client-ui-conversation`) |
 | Theme / integrations | No hard theme dependency (`--dsw-*` tokens + fallback); optional `dsh-longer-turn` 0.1.1 (`dsh-bridge` source allowlist, `probe:dsh-bridge`, `notifyHoldChanged`; 0.1.0/0.0.9 auto-degrade with a 30s recheck when notify is missing), optional Host `watchers` (turn-watcher service; automatic low-price wake fails soft when absent), `dsh-cost-meter`, legacy `metered-strip-local` (compatible/idempotent) |
 | Runtime / install | Node.js ≥ 22; bash; dry-run by default; `--dsh-home DIR --allow-real-profile` isolated trial |
@@ -263,6 +265,7 @@ Verify: after uninstall both `dsh-agent-identity:cost-gate` and `dsh-agent-ident
 - **v0.0.6 automatic low-price wake**: depends on the optional Host watchers service; offline/stub probes verified the registration contract, reuse/cleanup and fail-soft, but firing the real Host watcher at the next cheap boundary has not yet been observed on a real host (this release task neither restarts nor installs live); the watch target includes current seconds/milliseconds and a re-assembly may cancel and re-register, while a session keeps at most one active auto watch; independent of `dsh-longer-turn`/`dsh-pause-resume`.
 - **v0.0.6 settings old-API compatibility**: when a response lacks `identityMatrix`/`modelGateRules` the client falls back to defaults; `GET /agent-identity/settings` `effective` may not carry these two fields (the client reads policy; partial `effective` keys override, the rest fall back to policy/defaults).
 - **v0.0.7 wrap-up/settings boundaries**: Review Packet and wrap-up apply only to Main's resident long turns; Sub/standby/non-resident sessions are not intercepted; missing `turnResident`/`timeline`/`subagents` services fail open (Packet marks unavailable); a bridge-created independent Sub must be linked via `links.json` (`lead`/`lastInbound`) and have role=sub — a registry-only `createdBy=dsh-bridge` Sub without links is excluded (prevents cross-task stops); the grace is 60 seconds, and interrupt/force failures only warn and let Main finish; `wait_agent` uses agent-scoped `tools.restrict` plus pre-execute/guard, and hot toggling is best-effort for already-running agents; after the 5-page split an old cached client still renders the old page (backend API compatible) — refresh the browser after upgrade; deprecating the old npm package is an npm owner action.
+- **v0.0.11 DSH 0.4 adaptation boundaries**: DSH 0.4.0-rc.1 `dsh web` does not write `$DSH_HOME/run/dsh-web.url`; when migrating to 0.4 the external launcher must write that file (or set `DSH_WEB_URL_FILE` for the CLI), otherwise `dsh-bridge create` reports `dsh-web.url not found`; 0.4 routes require the launch-token cookie by default (browser same-origin works, CLI requests without a cookie get 401); the plugin `readGuard` still allows loopback only (non-loopback hosts get 403); when `dsh-longer-turn`/`turnResident.registerFinishGuard` is missing the plugin warns once and keeps the pre-execute finish fallback.
 
 ### Unverified items (offline / shadow / core coverage only; not product failures)
 
@@ -272,6 +275,7 @@ Verify: after uninstall both `dsh-agent-identity:cost-gate` and `dsh-agent-ident
 - **Strict / settings live interaction**: the settings page renders live; clicking the strict workspace tree and saving in the real UI is not yet done (DOM/component and harness screenshots cover it).
 - **v0.0.6 automatic low-price wake / new settings controls live**: the 16-key matrix and rule-list controls and real Host watcher firing were verified only by isolated/headless probes; live clicking/saving and watcher wake await later install/restart verification.
 - **v0.0.7 five settings pages & wrap-up live**: 5-page switching, freeze interaction clicks, Review Packet/wrap-up and `wait_agent` flows are covered only by component/headless tests; real Chromium and live wrap-up await later install/restart verification.
+- **v0.0.11 dsh-longer-turn 0.4 live integration**: the cross-plugin contract (cost-gate park → holds-gone wake → two finish-guard submissions) was verified on an isolated 0.4.0-rc.1 shadow baseline; installing/restarting dsh-longer-turn 0.4 on a real host is not yet authorized, and a live smoke test remains to be added.
 
 ### Permissions & security boundaries
 

@@ -2,9 +2,11 @@
 
 # dsh-agent-factory（DSH 代理身份与成本闸门）
 
-为 DeepSeek Harness（DSH 0.3.0-rc.4 / 0.3.0-rc.5）提供会话身份判定（Main/Sub、Lead/Member）、Lead 身份与委派章程动态授予、跨会话派工消息身份信封、`dsh_bridge` 工具/CLI，以及由 `policy.json` 单一真源驱动的成本闸门。
+为 DeepSeek Harness（DSH 0.3.0-rc.4 / 0.3.0-rc.5 / 0.4.0-rc.1）提供会话身份判定（Main/Sub、Lead/Member）、Lead 身份与委派章程动态授予、跨会话派工消息身份信封、`dsh_bridge` 工具/CLI，以及由 `policy.json` 单一真源驱动的成本闸门。
 
-> **当前发布版本：v0.0.10**（2026-12-27）；本版将 `dsh-bridge status` 从全量 `session/list` 改为按会话读取 `projections` + `state` 并增加默认 30 秒 RPC 超时，修复多会话状态查询超时卡死，详见 [docs/releases/v0.0.10.md](docs/releases/v0.0.10.md)。各版本说明只在 [GitHub Releases](https://github.com/Turroise/dsh-agent-factory/releases) 维护；本仓库不嵌入 changelog（归档见 `docs/releases/`）。0.0.7 起包名/仓库名改为 **dsh-agent-factory**（旧 `dsh-agent-identity` 保留历史版本，见 §7）；0.0.8 修复 DSH 0.3.0-rc.5 下浏览器客户端模块注册 id（改为包名 `dsh-agent-factory`）以及 PTC `run_code` 内结束前检查循环（优先 `turnResident.registerFinishGuard` 普通结果，需 `dsh-longer-turn` v0.1.3+；旧版保留 pre-execute 兜底），兼容标识不变，见 [docs/releases/v0.0.8.md](docs/releases/v0.0.8.md)。
+> **当前发布版本：v0.0.11**（2026-12-27）；本版适配 DSH 0.4.0-rc.1（继续兼容 0.3.0-rc.4 / 0.3.0-rc.5）：`engines.dsh` 与 `@deepseek-ai/dsh-tools` peer 范围放宽为 `>=0.3.0-rc.4 <0.5.0`；Host 修复 0.4 Workspace 实体无 `path` 的目录回退、`/agent-identity/policy` 重复 exact 路由（0.4 抛 `duplicate exact route`）导致的 POST 405、`assembleContext.modelSelection` 缺失回退与 finish guard 缺失时的显式降级；客户端修复头部身份徽标真实鼠标点击被 focus+click 反向关闭的问题，详见 [docs/releases/v0.0.11.md](docs/releases/v0.0.11.md)。各版本说明只在 [GitHub Releases](https://github.com/Turroise/dsh-agent-factory/releases) 维护；本仓库不嵌入 changelog（归档见 `docs/releases/`）。0.0.7 起包名/仓库名改为 **dsh-agent-factory**（旧 `dsh-agent-identity` 保留历史版本，见 §7）；0.0.8 修复 DSH 0.3.0-rc.5 下浏览器客户端模块注册 id（改为包名 `dsh-agent-factory`）以及 PTC `run_code` 内结束前检查循环（优先 `turnResident.registerFinishGuard` 普通结果，需 `dsh-longer-turn` v0.1.3+；旧版保留 pre-execute 兜底），兼容标识不变，见 [docs/releases/v0.0.8.md](docs/releases/v0.0.8.md)。
+
+> **v0.0.10 发布**：将 `dsh-bridge status` 从全量 `session/list` 改为按会话读取 `projections` + `state` 并增加默认 30 秒 RPC 超时，修复多会话状态查询超时卡死，详见 [docs/releases/v0.0.10.md](docs/releases/v0.0.10.md)。
 
 > **v0.0.9 修复**：打开历史旧会话时会话头身份徽标显示「身份不可用 / Identity unavailable」、`GET /agent-identity/session?sessionId=...` 返回 404。根因是旧会话不在 live sessions/agents 列表，`ensureObserved` 仅查 live 会话/注册表而返回 null。现改为 async：先走 live 快路径；未命中时经 `ctx.sessionQuery.listSessions()` 读取持久化会话记录并 `observe()`（保留 origin/delegationDepth/parentSession/title，旧 subagent/child 不被误判为 Main）；仍找不到时合成最小 header 兜底为 auto Main（首次仅 `logWarn` 一次）；所有异步调用点已补 `await`。升级需**重启 `dsh web`** 加载新 Host 代码（客户端无改动）；无数据/policy/配置迁移，见 [docs/releases/v0.0.9.md](docs/releases/v0.0.9.md)。
 
@@ -12,7 +14,7 @@
 
 | 项目 | 值 |
 | --- | --- |
-| DSH 基线 | **0.3.0-rc.4 / 0.3.0-rc.5**；不替换/不补丁任何官方包（纯 bundle：`dsh.bundle.patch` + `dsh.client` UI） |
+| DSH 基线 | **0.3.0-rc.4 / 0.3.0-rc.5 / 0.4.0-rc.1**；不替换/不补丁任何官方包（纯 bundle：`dsh.bundle.patch` + `dsh.client` UI） |
 | 侵入级别 | 写 `$DSH_HOME/AGENTS.md` 成本闸门块 + 通用身份/派工/汇报规则块、`$DSH_HOME/agent-identity/`（policy/prompts/links/skills 记录/bin/logs/backup）、`$DSH_HOME/skills/cost-gate/SKILL.md` 与 `$DSH_HOME/cost-gate/{bin,lib,policy.json 软链}`；`--install-plugin` 加入 profile bundle；不改全局 DSH 安装；可逆 |
 | 隔离试用 | `bash scripts/install.sh --dsh-home /tmp/agent-identity-trial --allow-real-profile`（独立 `DSH_HOME`，不碰真实 profile；默认仅 dry-run） |
 | 可逆性 | 备份 `$DSH_HOME/agent-identity/backup/`；回滚先 `bash scripts/rollback.sh --list --dsh-home "$HOME/.dsh"` 查目录，再 `bash scripts/rollback.sh --backup "$HOME/.dsh/agent-identity/backup/install-<stamp>" --dsh-home "$HOME/.dsh" --allow-real-profile`（实际目录名以 `--list` 为准，可为 `install-*`/`uninstall-*` 等）；卸载 `bash scripts/uninstall.sh --allow-real-profile --remove-plugin`；重启 `dsh web` 由用户执行 |
@@ -47,7 +49,7 @@
 
 ## 快速开始
 
-前置：DSH **0.3.0-rc.4 / 0.3.0-rc.5**、Node.js ≥ 22、bash、`dsh` CLI；不替换官方包。
+前置：DSH **0.3.0-rc.4 / 0.3.0-rc.5 / 0.4.0-rc.1**、Node.js ≥ 22、bash、`dsh` CLI；不替换官方包。
 
 ### 1. 先在隔离环境试用
 
@@ -239,7 +241,7 @@ bash scripts/rollback.sh --backup "$HOME/.dsh/agent-identity/backup/install-<sta
 
 | 项目 | 支持 / 验证状态 |
 | --- | --- |
-| DSH | **0.3.0-rc.4**（Node.js ≥ 22，`engines.dsh >=0.3.0-rc.4 <0.4.0`）；其他版本未验证 |
+| DSH | **0.3.0-rc.4 / 0.3.0-rc.5 / 0.4.0-rc.1**（Node.js ≥ 22，`engines.dsh >=0.3.0-rc.4 <0.5.0`）；其他版本未验证 |
 | 官方包 | 无替换/补丁（纯 bundle + 客户端 UI；inject `dsh-client-locale`、`dsh-client-ui-settings`、`dsh-client-ui-conversation`） |
 | 主题 / 集成 | 无强制主题（`--dsw-*` token + fallback）；可选 `dsh-longer-turn` 0.1.1（`dsh-bridge` source 白名单、`probe:dsh-bridge`、`notifyHoldChanged`；0.1.0/0.0.9 自动降级，notify 缺失时 30s recheck）、可选 Host `watchers`（turn-watcher 服务，缺失时自动低价唤醒 fail-soft）、`dsh-cost-meter`、旧 `metered-strip-local`（兼容幂等） |
 | 运行时 / 安装 | Node.js ≥ 22；bash；默认 dry-run；`--dsh-home DIR --allow-real-profile` 隔离试用 |
@@ -263,6 +265,7 @@ bash scripts/rollback.sh --backup "$HOME/.dsh/agent-identity/backup/install-<sta
 - **v0.0.6 自动低价唤醒**：依赖宿主可选 watchers 服务；离线/stub 已验注册契约、复用/清理与 fail-soft，真实 Host watcher 在下一低价边界的点火尚未在真实宿主观察（本版发布任务不重启/不安装 live）；watch target 含当前秒/毫秒，重新组装可能先 cancel 再 register，但同一会话 active auto watch 恒 ≤1；不依赖 `dsh-longer-turn`/`dsh-pause-resume`。
 - **v0.0.6 设置页旧 API 兼容**：响应缺 `identityMatrix`/`modelGateRules` 时客户端回默认；`GET /agent-identity/settings` 的 `effective` 不一定含这两项（客户端从 policy 读取；`effective` 有部分键时覆盖，其余回退 policy/默认）。
 - **v0.0.7 收口/设置页边界**：Review Packet 与 wrap-up 仅对 Main 的 resident 长轮次生效，Sub/standby/非 resident 不拦截；缺失 `turnResident`/`timeline`/`subagents` 服务时 fail-open（Packet 标注 unavailable）；bridge 独立 Sub 需经 `links.json`（`lead`/`lastInbound`）关联且 role=sub，仅 registry `createdBy=dsh-bridge` 但无 links 关联不纳入（防跨任务误停）；宽限 60 秒，interrupt/force 失败仅告警并放行；`wait_agent` 通过 agent-scoped `tools.restrict` + pre-execute/guard 双保险，热切换对已运行 agent 尽力而为；5 页设置拆分后旧缓存客户端仍按旧页渲染（后端 API 兼容），升级后刷新浏览器；旧包 deprecation 需 npm 包维护者执行。
+- **v0.0.11 DSH 0.4 适配边界**：0.4.0-rc.1 的 `dsh web` 不写 `$DSH_HOME/run/dsh-web.url`，迁移到 0.4 时外部启动器须写入该文件（或为 CLI 设置 `DSH_WEB_URL_FILE`），否则 `dsh-bridge create` 报 `dsh-web.url not found`；0.4 路由默认需要 launch-token cookie（浏览器同源正常，无 cookie 的 CLI 请求 401）；插件 `readGuard` 仍仅放行 loopback（非 loopback 主机 403）；缺少 `dsh-longer-turn`/`turnResident.registerFinishGuard` 时告警一次并保留 pre-execute finish 兜底。
 
 ### 未真机项（仅离线 / shadow / core 覆盖，不是产品失败）
 
@@ -272,6 +275,7 @@ bash scripts/rollback.sh --backup "$HOME/.dsh/agent-identity/backup/install-<sta
 - **strict / 设置页真机交互**：设置页已真实渲染；strict 工作区树勾选与保存的真机点击尚未做（DOM/组件与 harness 截图覆盖）。
 - **v0.0.6 自动低价唤醒 / 新设置控件真机**：16 矩阵与规则列表控件、自动唤醒的真实 Host watcher 点火仅在隔离/无头探针验证；真机点击保存与 watcher 唤醒留待后续安装/重启复验。
 - **v0.0.7 5 页设置与收口真机**：5 页切换、冻结联动点击、Review Packet/wrap-up 与 wait_agent 真机流程仅由组件/无头测试覆盖；真实 Chromium 与实机收口留待后续安装/重启复验。
+- **v0.0.11 与 dsh-longer-turn 的 0.4 真机联动**：在隔离 0.4.0-rc.1 shadow 基线完成跨插件契约验证（cost-gate park → holds-gone 唤醒 → finish guard 两次提交）；dsh-longer-turn 0.4 真机安装/重启尚未授权执行，待补真机冒烟。
 
 ### 权限与安全边界
 
