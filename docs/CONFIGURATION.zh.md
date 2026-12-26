@@ -72,7 +72,7 @@
   - 收工：`bash $DSH_HOME/cost-gate/bin/cost_gate.sh --reason "…"`；长任务包装：`gated_run.sh --reason "…" -- <命令>`
   - 状态/取回：`bash $DSH_HOME/cost-gate/bin/cost_gate_status.sh [now|list|take|count]`
 - **自动暂停**：本插件默认停用（`gate.autoPause.enabled=false`，`gate.sessionPause.mode="disabled"`），不执行全局 pause/resume。外部 `dsh-pause-resume` 插件仍可独立处于激活状态（其手动暂停/恢复不受本插件影响）；本插件不依赖、不自动调用它，其停用或保留由用户/Lead 另行决定。
-- **长轮次（`dsh-longer-turn`）**：过闸会话在软/硬窗触发时不要结束长轮次，由 cost-gate hold probe 将长轮次 park 到低价边界；高价等待期间不要调用 `turn_resident_finish`（低价/完成要结束长轮次时按规则调用：`finishReview` 先返回 Review Packet；`wrapUpSubagents` 通知并收口活跃子代理，含 native 后代与经 `links.json` 关联的 Sub，仅主代理）；另有 `dsh-bridge` pending hold probe（见 §5）。不要仅为看子代理进度挂 watch/sentinel 或轮询（`disableAutoProgressCheck` 控制）。v0.0.8 修复 `run_code` 内结束前检查循环；与 `dsh-longer-turn` v0.1.4+ 的 `registerFinishGuard` 普通结果配合（0.1.1 走 pre-execute 兼容兜底）。
+- **长轮次（`dsh-longer-turn`）**：过闸会话在软/硬窗触发时不要结束长轮次，由 cost-gate hold probe 将长轮次 park 到低价边界；高价等待期间不要调用 `turn_resident_finish`（低价/完成要结束长轮次时按规则调用：`finishReview` 先返回 Review Packet；`wrapUpSubagents` 通知并收口活跃子代理，含 native 后代与经 `links.json` 关联的 Sub，仅主代理）；另有 `dsh-bridge` pending hold probe（见 §5）。不要仅为看子代理进度挂 watch/sentinel 或轮询（`disableAutoProgressCheck` 控制）。v0.0.8 修复 `run_code` 内结束前检查循环；与 `dsh-longer-turn` v0.1.3+ 的 `registerFinishGuard` 普通结果配合（0.1.1 走 pre-execute 兼容兜底）。
 
 ## 5. 外部 harness（dsh-bridge）与项目/任务管理
 
